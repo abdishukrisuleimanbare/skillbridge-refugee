@@ -3,11 +3,13 @@ import {
   BookOpen,
   CheckCircle2,
   ClipboardList,
+  Clock,
   FileWarning,
   GraduationCap,
   RefreshCw,
 } from 'lucide-react';
 import { Button, Card, DemoBadge, Field, inputClass } from '@/components/ui';
+import { BRIDGING_STEPS_BY_PROFESSION } from '@/data';
 import type { Passport } from '@/types';
 
 const NEXT_STEPS = [
@@ -42,6 +44,17 @@ export default function BridgingPlan({ passport }: { passport: Passport }) {
   const documentsMissing = passport.qualifications.some((q) => q.documentsMissing);
   const lowScore = passport.completed && passport.bestScore < 50;
   const triggered = documentsMissing || lowScore;
+
+  const PROFESSION_KEYS = ['IT', 'Business', 'Healthcare support', 'Education'];
+  const professionKey =
+    PROFESSION_KEYS.find((c) => {
+      const p = passport.profile.profession.toLowerCase();
+      return (
+        p.includes(c.toLowerCase().split(' ')[0]) ||
+        (c === 'IT' && /developer|software|it support|engineer|programmer/.test(p))
+      );
+    }) ?? 'IT';
+  const steps = BRIDGING_STEPS_BY_PROFESSION[professionKey] ?? BRIDGING_STEPS_BY_PROFESSION.IT;
 
   return (
     <div className="mx-auto max-w-4xl px-4 sm:px-6 py-10">
@@ -99,6 +112,35 @@ export default function BridgingPlan({ passport }: { passport: Passport }) {
           </Card>
         ))}
       </div>
+
+      <Card className="p-6 sm:p-8 mb-10">
+        <h2 className="text-xl font-bold text-primary-950 mb-2 flex items-center gap-2">
+          <GraduationCap className="h-5 w-5 text-primary-600" aria-hidden="true" />{' '}
+          Recognised-style next steps · {professionKey}
+        </h2>
+        <p className="text-sm text-primary-600 mb-6">
+          Typical steps people in {professionKey} take to have their skills recognised locally.
+          Durations are demo estimates only.
+        </p>
+        <ol className="space-y-3">
+          {steps.map((s, i) => (
+            <li
+              key={s.title}
+              className="rounded-xl ring-1 ring-primary-100 bg-primary-50/50 p-4"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-semibold text-primary-950">
+                  {i + 1}. {s.title}
+                </p>
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-primary-100 px-2.5 py-1 text-xs font-semibold text-primary-800">
+                  <Clock className="h-3.5 w-3.5" aria-hidden="true" /> {s.duration}
+                </span>
+              </div>
+              <p className="mt-1.5 text-sm text-primary-700 leading-relaxed">{s.description}</p>
+            </li>
+          ))}
+        </ol>
+      </Card>
 
       <Card className="p-6 sm:p-8">
         <h2 className="text-xl font-bold text-primary-950 mb-2 flex items-center gap-2">

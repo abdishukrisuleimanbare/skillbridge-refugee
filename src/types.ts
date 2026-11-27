@@ -11,6 +11,25 @@ export const VERIFICATION_ORDER: VerificationLevel[] = [
   'Partner-verified',
 ];
 
+export const VERIFICATION_EXPLANATIONS: Record<VerificationLevel, { meaning: string; confirms: string }> = {
+  'Self-declared': {
+    meaning: 'The qualification is stated by the user and not yet backed by documents or tests.',
+    confirms: 'Stated by the user',
+  },
+  'Evidence submitted': {
+    meaning: 'Documents such as a portfolio, references or work samples have been attached as support.',
+    confirms: 'Collected by the user, ready for review',
+  },
+  'Skills-tested': {
+    meaning: 'The person has passed a SkillBridge short skills test in their professional category.',
+    confirms: 'Scored automatically by the skills assessor',
+  },
+  'Partner-verified': {
+    meaning: 'A hiring partner or training organisation has reviewed the full evidence file (demo status).',
+    confirms: 'Confirmed by an employer or training partner (demo)',
+  },
+};
+
 export interface Profile {
   name: string;
   country: string;

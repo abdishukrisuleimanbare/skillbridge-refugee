@@ -24,9 +24,8 @@ import {
   inputClass,
   inputErrorClass,
 } from '@/components/ui';
-import { TEST_QUESTIONS } from '@/data';
-import {
-  EMPTY_PASSPORT,
+import { TEST_QUESTIONS } from '@/data';import {
+  VERIFICATION_EXPLANATIONS,
   VERIFICATION_ORDER,
   type EvidenceItem,
   type Passport,
@@ -148,6 +147,8 @@ export default function SkillsPassport({
 
   const documentsMissing = quals.some((q) => q.documentsMissing);
   const lowScore = tested && bestScore < 50;
+
+  const referenceCount = evidence.filter((e) => e.kind === 'Reference').length;
 
   const sampleFiles = [
     'portfolio-draft.pdf',
@@ -335,7 +336,16 @@ export default function SkillsPassport({
                 description="Add your degree or certificate above. If your documents were lost or left behind, you can still continue — tick “My documents are missing” after adding it."
               />
             )}
-            {quals.map((q) => (
+            {quals.map((q) => {
+              const qualLevel: VerificationLevel =
+                tested && evidence.length >= 2 && quals.length > 0
+                  ? 'Partner-verified'
+                  : tested && evidence.length > 0
+                    ? 'Skills-tested'
+                    : evidence.length > 0
+                      ? 'Evidence submitted'
+                      : 'Self-declared';
+              return (
               <div
                 key={q.id}
                 className="rounded-xl ring-1 ring-primary-100 bg-primary-50/50 p-4"
@@ -370,9 +380,76 @@ export default function SkillsPassport({
                   />
                   My documents are missing
                 </label>
+                <div className="mt-3 border-t border-primary-100 pt-3">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {VERIFICATION_ORDER.map((lvl, i) => {
+                      const reached = VERIFICATION_ORDER.indexOf(qualLevel) >= i;
+                      return (
+                        <span key={lvl} className="flex items-center gap-1.5">
+                          {i > 0 && <span className="text-primary-300" aria-hidden="true">→</span>}
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-xs font-semibold ring-1 ${
+                              reached
+                                ? 'bg-teal-50 text-teal-800 ring-teal-200'
+                                : 'bg-gray-50 text-gray-400 ring-gray-200'
+                            }`}
+                          >
+                            {lvl}
+                          </span>
+                        </span>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-2 text-xs text-primary-600 leading-relaxed">
+                    {VERIFICATION_EXPLANATIONS[qualLevel].meaning}{' '}
+                    <span className="font-semibold">
+                      Confirmed by: {VERIFICATION_EXPLANATIONS[qualLevel].confirms}.
+                    </span>
+                  </p>
+                </div>
               </div>
-            ))}
+              );
+            })}
           </div>
+
+          {documentsMissing && (
+            <div className="mt-6 rounded-xl ring-1 ring-teal-200 bg-teal-50 p-4">
+              <p className="font-semibold text-teal-900 mb-1">Verification Pathway</p>
+              <p className="text-sm text-teal-900 leading-relaxed mb-4">
+                Some of your documents are missing. There is more than one route forward — these
+                three routes are general examples (demo), not official requirements.
+              </p>
+              <ol className="space-y-3">
+                <li className="flex items-start gap-3 rounded-xl bg-white ring-1 ring-teal-100 p-3">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-teal-600 text-xs font-bold text-white">a</span>
+                  <span>
+                    <span className="block text-sm font-semibold text-primary-950">Skills assessment</span>
+                    <span className="block text-sm text-primary-700 leading-relaxed">
+                      Take a short skills test in your professional category to demonstrate your knowledge directly, without documents.
+                    </span>
+                  </span>
+                </li>
+                <li className="flex items-start gap-3 rounded-xl bg-white ring-1 ring-teal-100 p-3">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-teal-600 text-xs font-bold text-white">b</span>
+                  <span>
+                    <span className="block text-sm font-semibold text-primary-950">Evidence review</span>
+                    <span className="block text-sm text-primary-700 leading-relaxed">
+                      Build a portfolio, collect references and add work samples so reviewers can assess your experience instead of your paperwork.
+                    </span>
+                  </span>
+                </li>
+                <li className="flex items-start gap-3 rounded-xl bg-white ring-1 ring-teal-100 p-3">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-teal-600 text-xs font-bold text-white">c</span>
+                  <span>
+                    <span className="block text-sm font-semibold text-primary-950">Bridging / re-certification step</span>
+                    <span className="block text-sm text-primary-700 leading-relaxed">
+                      Enter a bridging programme or re-certification step that combines your existing experience with local requirements — see the Bridging Plan.
+                    </span>
+                  </span>
+                </li>
+              </ol>
+            </div>
+          )}
 
           <div className="mt-8 flex justify-between">
             <Button variant="secondary" onClick={() => setStep(0)}>
@@ -678,6 +755,38 @@ export default function SkillsPassport({
                       </li>
                     ))}
                   </ol>
+                  <p className="mt-2 text-xs text-primary-600 leading-relaxed">
+                    {VERIFICATION_EXPLANATIONS[verification].meaning}{' '}
+                    <span className="font-semibold">
+                      Confirmed by: {VERIFICATION_EXPLANATIONS[verification].confirms}.
+                    </span>
+                  </p>
+                </div>
+              </div>
+
+              <div className="mt-6 rounded-xl ring-1 ring-primary-100 bg-primary-50/60 p-4">
+                <h3 className="font-semibold text-primary-950 mb-3">Skills Evidence Score</h3>
+                <div className="grid gap-4 sm:grid-cols-4">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-primary-500">Test score</p>
+                    <p className="text-lg font-bold text-primary-950">{bestScore}%</p>
+                    <p className="text-xs text-primary-600">Best result across skills tests</p>
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-primary-500">Evidence provided</p>
+                    <p className="text-lg font-bold text-primary-950">{evidence.length}</p>
+                    <p className="text-xs text-primary-600">Portfolios, work samples and files</p>
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-primary-500">References</p>
+                    <p className="text-lg font-bold text-primary-950">{referenceCount}</p>
+                    <p className="text-xs text-primary-600">Reference letters from employers</p>
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-primary-500">Verification Level</p>
+                    <p className="text-lg font-bold text-teal-700">{verification}</p>
+                    <p className="text-xs text-primary-600">Final level shown to partners</p>
+                  </div>
                 </div>
               </div>
             </div>

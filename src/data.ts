@@ -323,3 +323,80 @@ export const TEST_QUESTIONS: Record<
     },
   ],
 };
+
+export interface BridgingStep {
+  title: string;
+  description: string;
+  duration: string;
+}
+
+export const BRIDGING_STEPS_BY_PROFESSION: Record<string, BridgingStep[]> = {
+  IT: [
+    {
+      title: 'Skills assessment test',
+      description: 'Re-take the SkillBridge IT category test after practice. A higher score widens your matching options.',
+      duration: '1–2 weeks of practice (demo)',
+    },
+    {
+      title: 'Portfolio evidence review',
+      description: 'Build a small portfolio of code, projects or work samples plus one professional reference to substitute for missing certificates.',
+      duration: '2–4 weeks (demo)',
+    },
+    {
+      title: 'Local tech onboarding course',
+      description: 'A short course on tools, workflows and workplace norms commonly used by technology teams in your host country.',
+      duration: '4–8 weeks (demo)',
+    },
+  ],
+  Business: [
+    {
+      title: 'Skills assessment test',
+      description: 'Re-take the SkillBridge Business category test after practice to demonstrate current knowledge.',
+      duration: '1–2 weeks of practice (demo)',
+    },
+    {
+      title: 'Evidence review (references & work samples)',
+      description: 'Collect references from past employers and samples of reports, plans or analyses you have produced.',
+      duration: '2–4 weeks (demo)',
+    },
+    {
+      title: 'Bridging / re-certification step',
+      description: 'A guided pathway to have your business or accounting qualification recognised locally, which may include coursework or exams.',
+      duration: '2–6 months (demo)',
+    },
+  ],
+  'Healthcare support': [
+    {
+      title: 'Skills assessment test',
+      description: 'Re-take the SkillBridge Healthcare support test after practice on care standards and safety.',
+      duration: '1–2 weeks of practice (demo)',
+    },
+    {
+      title: 'Supervised practice evidence',
+      description: 'Gather shift records, supervisor references and training certificates from previous care work as supporting evidence.',
+      duration: '3–6 weeks (demo)',
+    },
+    {
+      title: 'Re-certification pathway',
+      description: 'A structured bridging step toward local care certification, often including supervised practice and a final assessment.',
+      duration: '3–9 months (demo)',
+    },
+  ],
+  Education: [
+    {
+      title: 'Skills assessment test',
+      description: 'Re-take the SkillBridge Education category test after practice on teaching methods and classroom practice.',
+      duration: '1–2 weeks of practice (demo)',
+    },
+    {
+      title: 'Teaching portfolio & references',
+      description: 'Compile lesson plans, learner feedback and references from schools where you have taught.',
+      duration: '2–4 weeks (demo)',
+    },
+    {
+      title: 'Classroom placement / re-certification step',
+      description: 'A supervised classroom placement or local teaching-certification bridge that converts your experience into recognised practice.',
+      duration: '2–6 months (demo)',
+    },
+  ],
+};
