@@ -1,0 +1,733 @@
+import { useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  ClipboardList,
+  FileWarning,
+  Inbox,
+  Paperclip,
+  Plus,
+  Printer,
+  Trash2,
+  Trophy,
+  User,
+} from 'lucide-react';
+import {
+  Button,
+  Card,
+  DemoBadge,
+  EmptyState,
+  ErrorText,
+  Field,
+  VerificationBadge,
+  inputClass,
+  inputErrorClass,
+} from '@/components/ui';
+import { TEST_QUESTIONS } from '@/data';
+import {
+  EMPTY_PASSPORT,
+  VERIFICATION_ORDER,
+  type EvidenceItem,
+  type Passport,
+  type Qualification,
+  type TestResult,
+  type VerificationLevel,
+} from '@/types';
+
+const STEPS = ['Profile', 'Qualifications', 'Evidence', 'Skills Test', 'Passport'] as const;
+const TEST_CATEGORIES = Object.keys(TEST_QUESTIONS);
+const EVIDENCE_KINDS: EvidenceItem['kind'][] = ['Portfolio', 'Reference', 'Work sample'];
+
+function computeVerification(
+  quals: Qualification[],
+  evidenceCount: number,
+  tested: boolean,
+): VerificationLevel {
+  let level: VerificationLevel = 'Self-declared';
+  if (evidenceCount > 0 || (quals.length > 0 && quals.every((q) => q.documentsMissing))) {
+    level = 'Evidence submitted';
+  }
+  if (tested && evidenceCount > 0) level = 'Skills-tested';
+  if (tested && evidenceCount >= 2 && quals.length > 0) level = 'Partner-verified';
+  return level;
+}
+
+export default function SkillsPassport({
+  passport,
+  setPassport,
+  onNavigate,
+}: {
+  passport: Passport;
+  setPassport: (p: Passport) => void;
+  onNavigate: (page: 'bridging' | 'opportunities') => void;
+}) {
+  const [step, setStep] = useState(0);
+
+  const [profile, setProfile] = useState(passport.profile);
+  const [quals, setQuals] = useState<Qualification[]>(passport.qualifications);
+  const [evidence, setEvidence] = useState<EvidenceItem[]>(passport.evidence);
+  const [answers, setAnswers] = useState<Record<string, number | null>>({});
+  const [category, setCategory] = useState<string>(TEST_CATEGORIES[0]);
+  const [results, setResults] = useState<TestResult[]>(passport.results);
+
+  const [newQual, setNewQual] = useState({ degree: '', institution: '', year: '' });
+  const [newEvidence, setNewEvidence] = useState({ name: '', kind: 'Portfolio' as EvidenceItem['kind'] });
+  const [fileChoice, setFileChoice] = useState('');
+  const [showProfileErrors, setShowProfileErrors] = useState(false);
+  const [maxVisitedStep, setMaxVisitedStep] = useState(0);
+
+  const questions = TEST_QUESTIONS[category];
+  const answeredAll = questions.every((_, i) => answers[String(i)] !== undefined && answers[String(i)] !== null);
+  const tested = results.length > 0;
+
+  const verification = useMemo(
+    () => computeVerification(quals, evidence.length, tested),
+    [quals, evidence.length, tested],
+  );
+  const bestScore = useMemo(
+    () => (results.length ? Math.max(...results.map((r) => Math.round((r.score / r.total) * 100))) : 0),
+    [results],
+  );
+
+  const profileValid = profile.name.trim() !== '' && profile.profession.trim() !== '';
+
+  const goToStep = (i: number) => {
+    if (i > maxVisitedStep) return;
+    setStep(i);
+  };
+
+  const addQualification = () => {
+    const year = newQual.year.trim();
+    if (!newQual.degree.trim()) return;
+    if (year && !/^(19|20)\d{2}$/.test(year)) return;
+    setQuals([
+      ...quals,
+      {
+        id: crypto.randomUUID(),
+        degree: newQual.degree.trim(),
+        institution: newQual.institution.trim(),
+        year: newQual.year.trim(),
+        documentsMissing: false,
+        verification: 'Self-declared',
+      },
+    ]);
+    setNewQual({ degree: '', institution: '', year: '' });
+  };
+
+  const addEvidence = () => {
+    const name = fileChoice.trim() || newEvidence.name.trim();
+    if (!name || evidence.some((e) => e.name === name)) return;
+    setEvidence([...evidence, { id: crypto.randomUUID(), name, kind: newEvidence.kind }]);
+    setNewEvidence({ name: '', kind: newEvidence.kind });
+    setFileChoice('');
+  };
+
+  const scoreTest = () => {
+    const score = questions.reduce(
+      (acc, q, i) => acc + (answers[String(i)] === q.answer ? 1 : 0),
+      0,
+    );
+    const existing = results.filter((r) => r.category !== category);
+    setResults([...existing, { category, score, total: questions.length }]);
+  };
+
+  const finishPassport = () => {
+    setMaxVisitedStep(4);
+    setPassport({
+      profile,
+      qualifications: quals,
+      evidence,
+      results,
+      bestScore,
+      verification,
+      completed: true,
+    });
+    setStep(4);
+  };
+
+  const documentsMissing = quals.some((q) => q.documentsMissing);
+  const lowScore = tested && bestScore < 50;
+
+  const sampleFiles = [
+    'portfolio-draft.pdf',
+    'reference-letter.pdf',
+    'work-sample-project.docx',
+  ];
+
+  return (
+    <div className="mx-auto max-w-4xl px-4 sm:px-6 py-10">
+      <div className="flex flex-wrap items-center gap-3 mb-2">
+        <h1 className="text-3xl font-bold text-primary-950 tracking-tight">Skills Passport</h1>
+        <DemoBadge />
+      </div>
+      <p className="text-primary-700 mb-8 leading-relaxed">
+        Build your passport step by step. Everything is stored on this device only — nothing is
+        uploaded or shared.
+      </p>
+
+      {/* Step indicator */}
+      <ol className="mb-8 grid grid-cols-5 gap-1" aria-label="Form steps">
+        {STEPS.map((s, i) => (
+          <li key={s} className="flex flex-col items-center gap-1">
+            <button
+              onClick={() => goToStep(i)}
+              disabled={i > maxVisitedStep}
+              aria-current={step === i ? 'step' : undefined}
+              className={`flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-600 ${
+                i === step
+                  ? 'bg-primary-600 text-white'
+                  : i < step
+                    ? 'bg-teal-600 text-white'
+                    : 'bg-primary-100 text-primary-700'
+              }`}
+            >
+              {i < step ? <Check className="h-4 w-4" aria-hidden="true" /> : i + 1}
+            </button>
+            <span
+              className={`hidden sm:block text-xs text-center ${
+                i === step ? 'font-semibold text-primary-900' : 'text-primary-600'
+              }`}
+            >
+              {s}
+            </span>
+            <span className="sm:hidden text-[10px] text-center text-primary-600">{i + 1}</span>
+          </li>
+        ))}
+      </ol>
+
+      {step === 0 && (
+        <Card className="p-6 sm:p-8">
+          <h2 className="text-xl font-bold text-primary-950 mb-6 flex items-center gap-2">
+            <User className="h-5 w-5 text-primary-600" aria-hidden="true" /> Your profile
+          </h2>
+          <div className="grid gap-5 sm:grid-cols-2">
+            <Field label="Full name">
+              <input
+                className={showProfileErrors && !profile.name.trim() ? inputErrorClass : inputClass}
+                value={profile.name}
+                onChange={(e) => setProfile({ ...profile, name: e.target.value })}
+                placeholder="e.g. Amina Yusuf"
+                autoComplete="name"
+                aria-required="true"
+              />
+              {showProfileErrors && !profile.name.trim() && (
+                <ErrorText>Your full name is required.</ErrorText>
+              )}
+            </Field>
+            <Field label="Country of origin">
+              <input
+                className={inputClass}
+                value={profile.country}
+                onChange={(e) => setProfile({ ...profile, country: e.target.value })}
+                placeholder="e.g. Syria"
+              />
+            </Field>
+            <Field label="Languages" hint="Separate with commas">
+              <input
+                className={inputClass}
+                value={profile.languages}
+                onChange={(e) => setProfile({ ...profile, languages: e.target.value })}
+                placeholder="e.g. Arabic, English"
+              />
+            </Field>
+            <Field label="Profession">
+              <input
+                className={
+                  showProfileErrors && !profile.profession.trim() ? inputErrorClass : inputClass
+                }
+                value={profile.profession}
+                onChange={(e) => setProfile({ ...profile, profession: e.target.value })}
+                placeholder="e.g. Software Developer"
+                aria-required="true"
+              />
+              {showProfileErrors && !profile.profession.trim() && (
+                <ErrorText>Your profession is required.</ErrorText>
+              )}
+            </Field>
+            <Field label="Years of experience">
+              <select
+                className={inputClass}
+                value={profile.yearsExperience}
+                onChange={(e) => setProfile({ ...profile, yearsExperience: e.target.value })}
+              >
+                <option value="">Select…</option>
+                <option>0–2 years</option>
+                <option>3–5 years</option>
+                <option>6–10 years</option>
+                <option>10+ years</option>
+              </select>
+            </Field>
+          </div>
+          {showProfileErrors && !profileValid && (
+            <div className="mt-6 rounded-xl bg-red-50 ring-1 ring-red-200 p-4">
+              <p className="text-sm font-semibold text-red-800" role="alert">
+                Please fill in your full name and profession so we can build your passport.
+              </p>
+            </div>
+          )}
+          <div className="mt-8 flex justify-end">
+            <Button
+              onClick={() => {
+                if (!profileValid) {
+                  setShowProfileErrors(true);
+                  return;
+                }
+                setMaxVisitedStep(Math.max(maxVisitedStep, 1));
+                setStep(1);
+              }}
+            >
+              Next: Qualifications <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      {step === 1 && (
+        <Card className="p-6 sm:p-8">
+          <h2 className="text-xl font-bold text-primary-950 mb-2">Qualifications</h2>
+          <p className="text-sm text-primary-600 mb-6">
+            Add the degrees or certificates you hold. If documents are lost or left behind, that
+            is okay — say so and SkillBridge will plan around it.
+          </p>
+
+          <div className="grid gap-5 sm:grid-cols-3 mb-3">
+            <div className="sm:col-span-2">
+              <Field label="Degree / certificate">
+                <input
+                  className={inputClass}
+                  value={newQual.degree}
+                  onChange={(e) => setNewQual({ ...newQual, degree: e.target.value })}
+                  placeholder="e.g. BSc Computer Science"
+                />
+              </Field>
+            </div>
+            <Field label="Year" hint="A 4-digit year, e.g. 2018">
+              <input
+                className={inputClass}
+                value={newQual.year}
+                onChange={(e) => setNewQual({ ...newQual, year: e.target.value })}
+                placeholder="e.g. 2018"
+                inputMode="numeric"
+                aria-label="Year of qualification"
+              />
+            </Field>
+            <div className="sm:col-span-3">
+              <Field label="Institution">
+                <input
+                  className={inputClass}
+                  value={newQual.institution}
+                  onChange={(e) => setNewQual({ ...newQual, institution: e.target.value })}
+                  placeholder="e.g. University of Damascus"
+                />
+              </Field>
+            </div>
+          </div>
+          <Button onClick={addQualification} disabled={!newQual.degree.trim()} variant="secondary">
+            <Plus className="h-4 w-4" aria-hidden="true" /> Add qualification
+          </Button>
+
+          <div className="mt-6 space-y-3">
+            {quals.length === 0 && (
+              <EmptyState
+                icon={ClipboardList}
+                title="No qualifications added yet"
+                description="Add your degree or certificate above. If your documents were lost or left behind, you can still continue — tick “My documents are missing” after adding it."
+              />
+            )}
+            {quals.map((q) => (
+              <div
+                key={q.id}
+                className="rounded-xl ring-1 ring-primary-100 bg-primary-50/50 p-4"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <p className="font-semibold text-primary-950">{q.degree}</p>
+                    <p className="text-sm text-primary-700">
+                      {q.institution || 'Institution not stated'} {q.year && `· ${q.year}`}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setQuals(quals.filter((x) => x.id !== q.id))}
+                    aria-label={`Remove ${q.degree}`}
+                    className="rounded-lg p-2 text-red-600 hover:bg-red-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-red-600"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </div>
+                <label className="mt-3 flex items-center gap-3 text-sm font-medium text-primary-900">
+                  <input
+                    type="checkbox"
+                    checked={q.documentsMissing}
+                    onChange={(e) =>
+                      setQuals(
+                        quals.map((x) =>
+                          x.id === q.id ? { ...x, documentsMissing: e.target.checked } : x,
+                        ),
+                      )
+                    }
+                    className="h-5 w-5 rounded border-primary-300 text-primary-600 focus:ring-primary-500"
+                  />
+                  My documents are missing
+                </label>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-8 flex justify-between">
+            <Button variant="secondary" onClick={() => setStep(0)}>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back
+            </Button>
+            <Button
+              onClick={() => {
+                setMaxVisitedStep(Math.max(maxVisitedStep, 2));
+                setStep(2);
+              }}
+            >
+              Next: Evidence <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      {step === 2 && (
+        <Card className="p-6 sm:p-8">
+          <h2 className="text-xl font-bold text-primary-950 mb-2 flex items-center gap-2">
+            <Paperclip className="h-5 w-5 text-primary-600" aria-hidden="true" /> Evidence
+          </h2>
+          <p className="text-sm text-primary-600 mb-6">
+            Attach portfolios, references or work samples. In this prototype, files are simulated —
+            only their names are kept in memory.
+          </p>
+
+          <div className="rounded-xl bg-primary-50 p-4 mb-6">
+            <p className="text-sm font-semibold text-primary-900 mb-3">Choose a sample file (simulated)</p>
+            <div className="flex flex-wrap gap-2 mb-3">
+              {sampleFiles.map((f) => (
+                <button
+                  key={f}
+                  onClick={() => setFileChoice(f)}
+                  className={`rounded-lg px-3 py-1.5 text-sm font-medium ring-1 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-600 ${
+                    fileChoice === f
+                      ? 'bg-primary-600 text-white ring-primary-600'
+                      : 'bg-white text-primary-700 ring-primary-200 hover:bg-primary-100'
+                  }`}
+                >
+                  {f}
+                </button>
+              ))}
+            </div>
+            <Field label="Or type a file name">
+              <input
+                className={inputClass}
+                value={newEvidence.name}
+                onChange={(e) => {
+                  setNewEvidence({ ...newEvidence, name: e.target.value });
+                  setFileChoice('');
+                }}
+                placeholder="e.g. my-portfolio.pdf"
+              />
+            </Field>
+            <div className="mt-3">
+              <Field label="Evidence type">
+                <select
+                  className={inputClass}
+                  value={newEvidence.kind}
+                  onChange={(e) =>
+                    setNewEvidence({ ...newEvidence, kind: e.target.value as EvidenceItem['kind'] })
+                  }
+                >
+                  {EVIDENCE_KINDS.map((k) => (
+                    <option key={k}>{k}</option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            <div className="mt-4">
+              <Button onClick={addEvidence} disabled={!fileChoice && !newEvidence.name.trim()}>
+                <Plus className="h-4 w-4" aria-hidden="true" /> Attach evidence
+              </Button>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            {evidence.length === 0 && (
+              <EmptyState
+                icon={Inbox}
+                title="Nothing attached yet"
+                description="Pick a sample file above or type your own file name. Two or more items help you reach the highest verification level."
+              />
+            )}
+            {evidence.map((e) => (
+              <div
+                key={e.id}
+                className="flex items-center justify-between rounded-xl ring-1 ring-primary-100 bg-white p-3"
+              >
+                <div className="flex items-center gap-3">
+                  <Paperclip className="h-4 w-4 text-primary-500" aria-hidden="true" />
+                  <span className="text-sm font-medium text-primary-950">{e.name}</span>
+                  <span className="rounded-full bg-teal-100 px-2 py-0.5 text-xs font-semibold text-teal-900">
+                    {e.kind}
+                  </span>
+                </div>
+                <button
+                  onClick={() => setEvidence(evidence.filter((x) => x.id !== e.id))}
+                  aria-label={`Remove ${e.name}`}
+                  className="rounded-lg p-2 text-primary-500 hover:bg-primary-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-600"
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-8 flex justify-between">
+            <Button variant="secondary" onClick={() => setStep(1)}>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back
+            </Button>
+            <Button
+              onClick={() => {
+                setMaxVisitedStep(Math.max(maxVisitedStep, 3));
+                setStep(3);
+              }}
+            >
+              Next: Skills test <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      {step === 3 && (
+        <Card className="p-6 sm:p-8">
+          <h2 className="text-xl font-bold text-primary-950 mb-2 flex items-center gap-2">
+            <Trophy className="h-5 w-5 text-primary-600" aria-hidden="true" /> Short skills test
+          </h2>
+          <p className="text-sm text-primary-600 mb-6">
+            Pick a category and answer 5 multiple-choice questions. You can re-test as many times
+            as you like.
+          </p>
+
+          <div className="mb-6">
+            <Field label="Category">
+              <select
+                className={inputClass}
+                value={category}
+                onChange={(e) => {
+                  setCategory(e.target.value);
+                  setAnswers({});
+                }}
+              >
+                {TEST_CATEGORIES.map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </select>
+            </Field>
+          </div>
+
+          <div className="space-y-6">
+            {questions.map((q, i) => (
+              <fieldset key={i} className="rounded-xl ring-1 ring-primary-100 p-4">
+                <legend className="px-1 text-sm font-semibold text-primary-900">
+                  {i + 1}. {q.question}
+                </legend>
+                <div className="mt-2 space-y-2">
+                  {q.options.map((opt, oi) => (
+                    <label key={oi} className="flex items-center gap-3 text-sm text-primary-900">
+                      <input
+                        type="radio"
+                        name={`q-${category}-${i}`}
+                        checked={answers[String(i)] === oi}
+                        onChange={() => setAnswers({ ...answers, [String(i)]: oi })}
+                        className="h-4 w-4 border-primary-300 text-primary-600 focus:ring-primary-500"
+                      />
+                      {opt}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            ))}
+          </div>
+
+          <div className="mt-6 flex flex-wrap items-center gap-4">
+            <Button onClick={scoreTest} disabled={!answeredAll}>
+              Submit answers
+            </Button>
+            {answeredAll && (
+              <Button variant="secondary" onClick={() => setAnswers({})}>
+                Clear answers
+              </Button>
+            )}
+          </div>
+
+          {results.length > 0 && (
+            <div className="mt-6 rounded-xl bg-teal-50 ring-1 ring-teal-200 p-4">
+              <p className="font-semibold text-teal-900">Your results</p>
+              <ul className="mt-2 space-y-1 text-sm text-teal-900">
+                {results.map((r) => (
+                  <li key={r.category}>
+                    {r.category}: {r.score}/{r.total} (
+                    {Math.round((r.score / r.total) * 100)}%)
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <div className="mt-8 flex justify-between">
+            <Button variant="secondary" onClick={() => setStep(2)}>
+              <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back
+            </Button>
+            <Button
+              onClick={finishPassport}
+              disabled={!tested}
+            >
+              Finish: view Skills Passport <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          </div>
+          {!tested && (
+            <p className="mt-4 text-right text-xs font-medium text-primary-600">
+              Take the test and submit your answers to finish your passport.
+            </p>
+          )}
+        </Card>
+      )}
+
+      {step === 4 && (
+        <div className="space-y-6">
+          <Card className="p-6 sm:p-10" >
+            <div id="skills-passport-card">
+              <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-widest text-teal-700">
+                    Skills Passport · DEMO DATA
+                  </p>
+                  <h2 className="text-2xl sm:text-3xl font-extrabold text-primary-950 mt-1">
+                    {profile.name || 'Unnamed profile'}
+                  </h2>
+                  <p className="text-primary-700 mt-1">
+                    {profile.profession}
+                    {profile.yearsExperience && ` · ${profile.yearsExperience}`}
+                  </p>
+                  <p className="text-sm text-primary-600">
+                    {[profile.country, profile.languages].filter(Boolean).join(' · ')}
+                  </p>
+                </div>
+                <VerificationBadge level={verification} />
+              </div>
+
+              <div className="grid gap-6 sm:grid-cols-2">
+                <div>
+                  <h3 className="font-semibold text-primary-950 mb-2">Qualifications</h3>
+                  {quals.length === 0 && (
+                    <p className="text-sm text-primary-600">None listed.</p>
+                  )}
+                  <ul className="space-y-2">
+                    {quals.map((q) => (
+                      <li key={q.id} className="text-sm text-primary-900">
+                        <span className="font-semibold">{q.degree}</span>
+                        {q.institution && ` · ${q.institution}`} {q.year && `· ${q.year}`}
+                        {q.documentsMissing && (
+                          <span className="ml-2 inline-flex items-center gap-1 text-xs font-semibold text-amber-700">
+                            <FileWarning className="h-3.5 w-3.5" aria-hidden="true" /> Documents missing
+                          </span>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div>
+                  <h3 className="font-semibold text-primary-950 mb-2">Evidence</h3>
+                  {evidence.length === 0 && <p className="text-sm text-primary-600">None attached.</p>}
+                  <ul className="space-y-1 text-sm text-primary-900">
+                    {evidence.map((e) => (
+                      <li key={e.id}>
+                        {e.name} <span className="text-primary-500">({e.kind})</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div>
+                  <h3 className="font-semibold text-primary-950 mb-2">Skills test results</h3>
+                  {results.length === 0 && (
+                    <p className="text-sm text-primary-600">No tests taken.</p>
+                  )}
+                  <ul className="space-y-1 text-sm text-primary-900">
+                    {results.map((r) => (
+                      <li key={r.category}>
+                        {r.category}: {r.score}/{r.total}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+                <div>
+                  <h3 className="font-semibold text-primary-950 mb-2">Verification level</h3>
+                  <ol className="space-y-1.5 text-sm">
+                    {VERIFICATION_ORDER.map((lvl) => (
+                      <li
+                        key={lvl}
+                        className={`flex items-center gap-2 ${
+                          lvl === verification ? 'font-bold text-teal-700' : 'text-primary-600'
+                        }`}
+                      >
+                        {lvl === verification ? (
+                          <Check className="h-4 w-4" aria-hidden="true" />
+                        ) : (
+                          <span className="inline-block h-4 w-4" />
+                        )}
+                        {lvl}
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-8 flex flex-wrap gap-3 print:hidden">
+              <Button onClick={() => window.print()}>
+                <Printer className="h-4 w-4" aria-hidden="true" /> Print / save as PDF
+              </Button>
+              <Button variant="secondary" onClick={() => setStep(3)}>
+                Re-take test
+              </Button>
+            </div>
+          </Card>
+
+          {(documentsMissing || lowScore) && (
+            <Card className="p-6 ring-1 ring-amber-200 bg-amber-50">
+              <h3 className="font-bold text-amber-900 flex items-center gap-2">
+                <FileWarning className="h-5 w-5" aria-hidden="true" /> Bridging plan recommended
+              </h3>
+              <p className="mt-2 text-sm text-amber-900 leading-relaxed">
+                {documentsMissing && lowScore
+                  ? 'Some documents are missing and your test score is below 50%. A personalised bridging plan can help.'
+                  : documentsMissing
+                    ? 'Some of your documents are missing. A personalised bridging plan can help you verify your skills another way.'
+                    : 'Your test score is below 50%. A personalised bridging plan can help you improve it.'}
+              </p>
+              <div className="mt-4">
+                <Button variant="teal" onClick={() => onNavigate('bridging')}>
+                  View your Bridging Plan <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </div>
+            </Card>
+          )}
+
+          {!documentsMissing && !lowScore && (
+            <Card className="p-6 bg-teal-50 ring-1 ring-teal-200">
+              <h3 className="font-bold text-teal-900">You are ready to explore opportunities</h3>
+              <p className="mt-2 text-sm text-teal-900 leading-relaxed">
+                Returnships, fellowships and mentorships are matched to your skills and
+                verification level.
+              </p>
+              <div className="mt-4">
+                <Button variant="teal" onClick={() => onNavigate('opportunities')}>
+                  Find matched opportunities <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </div>
+            </Card>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
