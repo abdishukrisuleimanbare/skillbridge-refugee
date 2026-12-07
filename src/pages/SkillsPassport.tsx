@@ -11,7 +11,9 @@ import {
   Printer,
   Trash2,
   Trophy,
+  Upload,
   User,
+  X,
 } from 'lucide-react';
 import {
   Button,
@@ -24,7 +26,8 @@ import {
   inputClass,
   inputErrorClass,
 } from '@/components/ui';
-import { TEST_QUESTIONS } from '@/data';import {
+import { TEST_QUESTIONS } from '@/data';
+import {
   VERIFICATION_EXPLANATIONS,
   VERIFICATION_ORDER,
   type EvidenceItem,
@@ -75,6 +78,10 @@ export default function SkillsPassport({
   const [fileChoice, setFileChoice] = useState('');
   const [showProfileErrors, setShowProfileErrors] = useState(false);
   const [maxVisitedStep, setMaxVisitedStep] = useState(0);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [uploadKind, setUploadKind] = useState<EvidenceItem['kind']>('Work sample');
+  const [uploadFileName, setUploadFileName] = useState('');
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
 
   const questions = TEST_QUESTIONS[category];
   const answeredAll = questions.every((_, i) => answers[String(i)] !== undefined && answers[String(i)] !== null);
@@ -155,6 +162,39 @@ export default function SkillsPassport({
     'reference-letter.pdf',
     'work-sample-project.docx',
   ];
+
+  const openUpload = () => {
+    setUploadKind('Work sample');
+    setUploadFileName('');
+    setUploadProgress(null);
+    setUploadOpen(true);
+  };
+
+  const simulateUpload = () => {
+    if (!uploadFileName.trim()) return;
+    setUploadProgress(0);
+    const timer = setInterval(() => {
+      setUploadProgress((p) => {
+        const next = (p ?? 0) + 25;
+        if (next >= 100) {
+          clearInterval(timer);
+          setTimeout(() => {
+            setEvidence((prev) => {
+              if (prev.some((e) => e.name === uploadFileName.trim())) return prev;
+              return [
+                ...prev,
+                { id: crypto.randomUUID(), name: uploadFileName.trim(), kind: uploadKind },
+              ];
+            });
+            setUploadOpen(false);
+            setUploadProgress(null);
+          }, 350);
+          return 100;
+        }
+        return next;
+      });
+    }, 300);
+  };
 
   return (
     <div className="mx-auto max-w-4xl px-4 sm:px-6 py-10">
@@ -478,6 +518,12 @@ export default function SkillsPassport({
           </p>
 
           <div className="rounded-xl bg-primary-50 p-4 mb-6">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+              <p className="text-sm font-semibold text-primary-900">Add your evidence</p>
+              <Button onClick={openUpload}>
+                <Upload className="h-4 w-4" aria-hidden="true" /> Upload document (demo)
+              </Button>
+            </div>
             <p className="text-sm font-semibold text-primary-900 mb-3">Choose a sample file (simulated)</p>
             <div className="flex flex-wrap gap-2 mb-3">
               {sampleFiles.map((f) => (
@@ -835,6 +881,114 @@ export default function SkillsPassport({
               </div>
             </Card>
           )}
+        </div>
+      )}
+
+      {/* Demo document upload modal */}
+      {uploadOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-primary-950/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="upload-modal-title"
+          onClick={() => uploadProgress === null && setUploadOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 mb-4">
+              <h3 id="upload-modal-title" className="text-lg font-bold text-primary-950">
+                Upload document
+              </h3>
+              <button
+                onClick={() => setUploadOpen(false)}
+                aria-label="Close upload dialog"
+                className="rounded-lg p-1.5 text-primary-500 hover:bg-primary-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-600"
+              >
+                <X className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            {uploadProgress === null ? (
+              <>
+                <p className="text-sm text-primary-600 leading-relaxed mb-5">
+                  Attach a work sample or certificate for the evidence review route. This is a
+                  demo — no file is uploaded or stored; only the file name is added to your
+                  passport on this device.
+                </p>
+                <div className="space-y-4">
+                  <Field label="File name (simulated picker)">
+                    <input
+                      className={inputClass}
+                      value={uploadFileName}
+                      onChange={(e) => setUploadFileName(e.target.value)}
+                      placeholder="e.g. nursing-certificate.pdf"
+                    />
+                  </Field>
+                  <div className="flex flex-wrap gap-2">
+                    {sampleFiles.map((f) => (
+                      <button
+                        key={f}
+                        onClick={() => setUploadFileName(f)}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-medium ring-1 transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary-600 ${
+                          uploadFileName === f
+                            ? 'bg-primary-600 text-white ring-primary-600'
+                            : 'bg-white text-primary-700 ring-primary-200 hover:bg-primary-50'
+                        }`}
+                      >
+                        {f}
+                      </button>
+                    ))}
+                  </div>
+                  <Field label="Document type">
+                    <select
+                      className={inputClass}
+                      value={uploadKind}
+                      onChange={(e) =>
+                        setUploadKind(e.target.value as EvidenceItem['kind'])
+                      }
+                    >
+                      {EVIDENCE_KINDS.map((k) => (
+                        <option key={k}>{k}</option>
+                      ))}
+                    </select>
+                  </Field>
+                </div>
+                <div className="mt-6 flex justify-end gap-3">
+                  <Button variant="secondary" onClick={() => setUploadOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button onClick={simulateUpload} disabled={!uploadFileName.trim()}>
+                    <Upload className="h-4 w-4" aria-hidden="true" /> Attach
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <div className="py-4">
+                <p className="text-sm font-semibold text-primary-900 mb-3">
+                  {uploadProgress < 100
+                    ? `Attaching ${uploadFileName.trim()}…`
+                    : 'Attached to your passport.'}
+                </p>
+                <div
+                  className="h-3 rounded-full bg-primary-100 overflow-hidden"
+                  role="progressbar"
+                  aria-valuenow={uploadProgress}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
+                  <div
+                    className="h-full rounded-full bg-teal-600 transition-all duration-300"
+                    style={{ width: `${uploadProgress}%` }}
+                  />
+                </div>
+                <p className="mt-3 text-xs text-primary-600">
+                  Demo upload — nothing leaves this device.
+                </p>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>
