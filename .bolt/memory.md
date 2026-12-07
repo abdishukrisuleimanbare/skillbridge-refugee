@@ -23,6 +23,7 @@
 - Simple CSS-based bar charts for the Impact Dashboard (no chart library).
 - Printable summary card for the Skills Passport (print styles included).
 - Skill-test categories: IT, Business, Healthcare support, Education (3–5 MCQs each).
+- Share-link card on passport summary: generate/copy/revoke simulated URL, with "Copied" feedback state; hidden from print output.
 
 ## Decisions, constraints & rationale
 
@@ -32,6 +33,7 @@
 - Icon fix: `Bridge` not available in installed lucide-react version → replaced with `Waypoints`.
 - Build and typecheck verified clean (no console errors).
 - Six demo hiring-partner listings and six demo vetted candidates.
+- Simulated public share links: URLs like `https://skillbridge.demo/verify/{name}-{random code}`; conceptually would expose read-only verification level + Skills Evidence Score, never documents; revoke acts like a real share-link toggle.
 
 ## Open questions & assumptions
 
@@ -39,3 +41,4 @@
 - Match score algorithm is simplistic (based on passport skills + verification level) — may need refinement if extended.
 - Funding support, mentor requests, and offer actions are simulated with confirmation messages only.
 - Compliance checklist is general guidance; no jurisdiction-specific logic.
+- Share links don't resolve to a real page; a real implementation would need backend hosting of a public verify view.

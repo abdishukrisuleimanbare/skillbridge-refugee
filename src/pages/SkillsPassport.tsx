@@ -4,8 +4,10 @@ import {
   ArrowRight,
   Check,
   ClipboardList,
+  Copy,
   FileWarning,
   Inbox,
+  Link2,
   Paperclip,
   Plus,
   Printer,
@@ -79,6 +81,8 @@ export default function SkillsPassport({
   const [showProfileErrors, setShowProfileErrors] = useState(false);
   const [maxVisitedStep, setMaxVisitedStep] = useState(0);
   const [uploadOpen, setUploadOpen] = useState(false);
+  const [shareLink, setShareLink] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [uploadKind, setUploadKind] = useState<EvidenceItem['kind']>('Work sample');
   const [uploadFileName, setUploadFileName] = useState('');
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
@@ -156,6 +160,27 @@ export default function SkillsPassport({
   const lowScore = tested && bestScore < 50;
 
   const referenceCount = evidence.filter((e) => e.kind === 'Reference').length;
+
+  const generateShareLink = () => {
+    const slug = (profile.name.trim() || 'unnamed-profile')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '');
+    const token = crypto.randomUUID().slice(0, 8);
+    setShareLink(`https://skillbridge.demo/verify/${slug}-${token}`);
+    setCopied(false);
+  };
+
+  const copyShareLink = async () => {
+    if (!shareLink) return;
+    try {
+      await navigator.clipboard.writeText(shareLink);
+    } catch {
+      /* clipboard unavailable — the link stays selectable in the input */
+    }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2500);
+  };
 
   const sampleFiles = [
     'portfolio-draft.pdf',
@@ -845,6 +870,68 @@ export default function SkillsPassport({
                 Re-take test
               </Button>
             </div>
+          </Card>
+
+          <Card className="p-6 print:hidden">
+            <h3 className="font-bold text-primary-950 flex items-center gap-2">
+              <Link2 className="h-5 w-5 text-primary-600" aria-hidden="true" /> Share with an
+              employer (demo)
+            </h3>
+            {shareLink ? (
+              <>
+                <p className="mt-2 text-sm text-primary-700 leading-relaxed">
+                  This simulated link shows your verification level and Skills Evidence Score —
+                  never your personal documents. It is a demo only and does not open a real page.
+                </p>
+                <div className="mt-4 flex flex-wrap items-center gap-3">
+                  <input
+                    readOnly
+                    value={shareLink}
+                    aria-label="Demo share link"
+                    onFocus={(e) => e.currentTarget.select()}
+                    className={`${inputClass} flex-1 min-w-[220px] font-mono text-sm`}
+                  />
+                  <Button onClick={copyShareLink}>
+                    {copied ? (
+                      <>
+                        <Check className="h-4 w-4" aria-hidden="true" /> Copied
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-4 w-4" aria-hidden="true" /> Copy link
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    variant="secondary"
+                    onClick={() => {
+                      setShareLink(null);
+                      setCopied(false);
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden="true" /> Revoke link
+                  </Button>
+                </div>
+                <p className="mt-3 text-xs font-medium text-primary-600" aria-live="polite">
+                  {copied
+                    ? 'Link copied to your clipboard (demo only — the URL does not exist).'
+                    : 'Demo link. Anyone who opens it would see a read-only passport preview in a real deployment.'}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="mt-2 text-sm text-primary-700 leading-relaxed">
+                  Create a simulated public link so an employer can preview your verification level
+                  and Skills Evidence Score. Nothing is published — this is a demo of the sharing
+                  flow.
+                </p>
+                <div className="mt-4">
+                  <Button onClick={generateShareLink}>
+                    <Link2 className="h-4 w-4" aria-hidden="true" /> Generate demo link
+                  </Button>
+                </div>
+              </>
+            )}
           </Card>
 
           {(documentsMissing || lowScore) && (
